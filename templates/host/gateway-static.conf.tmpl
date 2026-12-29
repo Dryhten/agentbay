@@ -1,0 +1,33 @@
+daemon off;
+worker_processes 1;
+pid /run/{{TENANT_ID}}-gateway/nginx.pid;
+error_log stderr error;
+events {
+    worker_connections 128;
+}
+http {
+    include /etc/nginx/mime.types;
+    default_type application/octet-stream;
+    access_log off;
+    server_tokens off;
+    client_body_temp_path /run/{{TENANT_ID}}-gateway/client;
+    limit_req_zone $http_x_real_ip zone=tenant_web:1m rate={{WEB_RATE_LIMIT}};
+    limit_req_status 429;
+    server {
+        listen 127.0.0.1:{{GATEWAY_LOOPBACK_PORT}};
+        server_name {{SITE_DOMAIN}};
+        root /srv/site;
+        index index.html;
+        autoindex off;
+        location / {
+            limit_req zone=tenant_web burst={{WEB_RATE_BURST}} nodelay;
+            try_files $uri $uri/ /index.html;
+        }
+        error_page 429 = @throttled;
+        location @throttled {
+            default_type application/json;
+            add_header Retry-After 10 always;
+            return 429 '{"error":"Too many requests, please retry later"}';
+        }
+    }
+}

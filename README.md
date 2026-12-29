@@ -7,8 +7,11 @@
 ## 核心特性
 
 - **强沙箱隔离（无需 KVM）**：基于 Google gVisor（`io.containerd.runsc.v1` / systrap）、`--network=none`、只读根文件系统与非特权固定 UID 运行业务容器。
+- **多项目互不干扰扩展**：底座层（`agentbay.slice` 总预算 + `runsc` 封装 + `/etc/caddy/agentbay.d/*.caddy` 通配引入）一次初始化；项目层通过集中注册表 `projects.json` 自动分配 UID/GID、SFTP 端口与回环端口，新增、暂停或下线单个项目互不影响。
+- **自动扩展公网 HTTPS（支持泛解析免配 DNS）**：每个项目自动生成独立的 `/etc/caddy/agentbay.d/<id>.caddy` 并热重载 Caddy 自动签发/续期证书，无需反复编辑主 `Caddyfile`；配合泛解析记录 `*.apps.example.com -> 服务器 IP` 与注册表 `host.baseDomain`，新增项目可省略 `--domain` 自动派生子域名。
+- **多运行时与数据库模式可插拔**：支持 `node-uds`、`python-uds`、`custom-uds` 与轻量 `static`（独立受限 Nginx 静态站），数据库门禁按需选择 `sqlite` 或 `none`。
 - **无外网流量桥接**：容器禁用全部网络协议栈，仅通过 Host Unix Domain Socket（`/socket/app.sock`）与受限 `systemd-socket-proxyd` 对接本地回环，再由独立 Nginx 限流网关与宿主机 Caddy 提供公网 HTTPS。
-- **硬资源与磁盘配额**：通过 `systemd.slice` 限制 CPU、内存、进程数与磁盘 IO；通过预分配的嵌套 ext4 环回镜像（数据盘 + SFTP 上传盘）在不重分区的前提下实现硬容量边界。
+- **两级硬资源与磁盘配额**：父级 `agentbay.slice` 锁定所有托管项目的宿主机总天花板，各项目独享 `agentbay-<id>.slice` 与预分配嵌套 ext4 环回盘（数据盘 + SFTP 上传盘）。
 - **零 Git / 零宿主机口令部署**：独立 OpenSSH 实例仅接受 Ed25519 公钥并 `ChrootDirectory` 至上传盘，强制 `internal-sftp` 禁用链接与权限修改；`systemd.path` 监听 `/publish` 触发停服、自动备份与重启就绪检查。
 - **面向 AI 的 SQLite 安全维护门禁**：通过 `/db/in` 与 `/db/out` 双目录交换区和无网临时 gVisor 维护容器，提供 `export` / `apply` / `status` 工作流，内置 SHA-256 乐观锁、传输校验、SQLite 完整性与外键检查、应用层 `storage.js` 试读，以及自动保留 `before.sqlite`。
 - **零外部依赖**：全部运行时脚本与配置渲染器仅依赖 Node.js 24 LTS 标准库（`node:sqlite`、`node:crypto`）与 Linux 原生工具链。
@@ -17,51 +20,49 @@
 
 ```text
 Web 访问:
-  Browser --HTTPS:443--> Caddy --> Nginx 限流 (127.0.0.1) --> systemd-socket-proxyd --> app.sock --> gVisor 无网容器 --> data.img (ext4)
+  Browser --HTTPS:443--> Caddy (/etc/caddy/agentbay.d/<id>.caddy)
+    ├── 动态应用: --> Nginx 限流 (127.0.0.1) --> systemd-socket-proxyd --> app.sock --> gVisor 无网容器 --> data.img (ext4)
+    └── 静态站点: --> 独立受限 Nginx (127.0.0.1) --> drop.img/code (只读)
 
 AI 发布与数据库维护:
   AI / 协作者 --Ed25519 SFTP--> 独立 Chroot sshd --> drop.img (/code, /publish, /db/{in,out})
                                                         └── /publish 变更 --> systemd.path --> 停服 -> 备份 -> 临时无网 gVisor SQLite 校验交换 -> 重启验活
 ```
 
-## 目录结构
-
-```text
-agentbay/
-├── bin/render-tenant.mjs        # 根据 .env 配置生成服务端与客户端全套文件
-├── bin/install-tenant.sh        # 宿主机幂等初始化与安装脚本（支持 --dry-run）
-├── config/tenant.example.env    # 单个项目的独立环境参数模板
-├── templates/host/              # systemd、gVisor、Nginx、Caddy、SSHD 宿主机模板
-├── templates/client/            # 协作者 / AI 侧 SSH 配置与操作规范模板
-├── runtime/db-exchange.js       # 服务端无网 SQLite 校验与原子交换引擎
-├── runtime/db-tool.js           # 客户端 SQLite 导出/提交/状态查询 CLI
-├── examples/node-sqlite-app/    # 最小可运行 Node.js 24 + SQLite + UDS 示例应用
-├── docs/architecture.md         # 完整技术架构与安全边界
-├── docs/operations.md           # 宿主机初始化、运维、恢复与下线手册
-├── package.json                 # 零依赖 Node.js 24 元数据与测试入口
-└── test/smoke.test.mjs          # 模板渲染 + SQLite 门禁 + OpenSSH SFTP + UDS 闭环测试
-```
-
 ## 快速开始
 
-1. 复制并修改租户配置文件：
+### 多项目模式（推荐）
+
+1. 复制多项目注册表模板并填入宿主机 IP、可选泛解析根域名 `baseDomain` 与总资源上限：
    ```bash
-   cp config/tenant.example.env tenant.env
+   cp config/projects.example.json projects.json
    ```
-2. 渲染服务端与客户端配置：
+2. 一次性初始化宿主机底座（总配额 `agentbay.slice`、`runsc` 封装与 `/etc/caddy/agentbay.d/*.caddy` 自动引入，支持 `--dry-run` 预览）：
    ```bash
-   node bin/render-tenant.mjs tenant.env rendered/demo-app
+   node bin/agentbay.mjs host-init --registry projects.json --out rendered --dry-run
+   sudo node bin/agentbay.mjs host-init --registry projects.json --out rendered --apply
    ```
-3. 运行本地端到端测试，验证渲染器、SQLite 校验引擎与 SFTP 工具链：
+3. 登记新项目（自动分配不冲突的 UID/GID、SFTP 端口与本地回环端口；已配 `baseDomain` 时可省略 `--domain` 自动生成 `<id>.<baseDomain>`）：
    ```bash
-   npm test
+   node bin/agentbay.mjs add shop --registry projects.json --runtime node-uds --db sqlite --profile small
+   node bin/agentbay.mjs add docs --registry projects.json --runtime static --domain docs.example.org
+   node bin/agentbay.mjs doctor --registry projects.json
    ```
-4. 在 Ubuntu 24.04 宿主机上按 `docs/operations.md` 完成前置环境准备，使用 `--dry-run` 预览后执行安装：
+4. 一键渲染并安装指定项目（自动写入 `/etc/caddy/agentbay.d/<id>.caddy` 并平滑重载 Caddy）：
    ```bash
-   bash bin/install-tenant.sh rendered/demo-app /path/to/collaborator.pub --dry-run
-   sudo bash bin/install-tenant.sh rendered/demo-app /path/to/collaborator.pub
+   node bin/agentbay.mjs install shop /path/to/friend.pub --registry projects.json --out rendered --dry-run
+   sudo node bin/agentbay.mjs install shop /path/to/friend.pub --registry projects.json --out rendered --skip-runsc-wrapper
    ```
-5. 按脚本提示放入初始应用代码与 SQLite 文件、启动 `<tenant>-app.service`，并将包含自动生成 `known_hosts` 的 `rendered/<tenant>/client/` 交付给协作者或其 AI。
+5. 日常运维与独立下线：
+   ```bash
+   node bin/agentbay.mjs list --registry projects.json
+   sudo node bin/agentbay.mjs pause shop --registry projects.json
+   sudo node bin/agentbay.mjs remove shop --registry projects.json --out rendered
+   ```
+
+### 单项目 `.env` 模式与本地测试
+
+依然兼容单个 `.env` 渲染（`node bin/render-tenant.mjs config/tenant.example.env rendered/demo-app`），并可通过 `npm test` 运行全部本地端到端测试。
 
 ## 本地体验示例应用
 
@@ -75,6 +76,6 @@ PORT=3000 node examples/node-sqlite-app/server.js
 ## 适用前提与安全边界
 
 - 适用于希望在现有共享 VPS 上安全托管中小型单文件 SQLite Web 应用、且协作者不熟悉 Git 或依赖 AI 部署的场景。
-- **无多租户控制面，支持同机并排部署多项目**：一份 `tenant.env` 对应一套完全独立的运行环境（独立 UID/GID、环回盘、配额组、SFTP 端口与容器）；同一台 VPS 可按需部署多个项目，只需错开标识、UID/GID、端口、目录与域名（第二个项目起安装时附加 `--skip-runsc-wrapper`）。
+- **无重型多租户控制面，原生支持同机多项目独立隔离**：所有项目共享宿主机底座总配额 `agentbay.slice`，但各自独享子级 `agentbay-<id>.slice`、UID/GID、环回盘、SFTP 端口、独立网关与独立 Caddy 站点片段；新增或下线项目互不干扰。
 - 租户上传的后端代码在容器内拥有该租户 `/data` 目录的读写权；持有部署私钥者可通过 `/db/in` 与 `/db/out` 读写该租户完整 SQLite。
 - 共享宿主机仍存在内核、Docker 守护进程与磁盘页缓存层面的底层共享，严格的多租户故障隔离仍应使用独立主机或虚拟机。

@@ -17,8 +17,7 @@ ForceCommand internal-sftp -d /code -u 0022 -P symlink,hardlink,setstat,fsetstat
 PermitTTY no
 AllowAgentForwarding no
 AllowStreamLocalForwarding no
-AllowTcpForwarding local
-PermitOpen 127.0.0.1:{{PROXY_LOOPBACK_PORT}}
+{{SFTP_FORWARD_DIRECTIVES}}
 PermitTunnel no
 X11Forwarding no
 PermitUserRC no

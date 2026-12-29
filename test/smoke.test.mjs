@@ -38,7 +38,7 @@ test('render-tenant generates complete host and client bundles with auto-derived
 
     const expectedFiles = [
       'host/usr/local/bin/runsc',
-      'host/etc/systemd/system/agentbay_demo_app.slice',
+      'host/etc/systemd/system/agentbay-demo_app.slice',
       'host/etc/systemd/system/srv-demo\\x2dapp.mount',
       'host/etc/systemd/system/srv-demo\\x2dapp-drop.mount',
       'host/etc/systemd/system/demo-app-app.service',
@@ -50,7 +50,7 @@ test('render-tenant generates complete host and client bundles with auto-derived
       'host/etc/systemd/system/demo-app-update.path',
       'host/etc/systemd/system/demo-app-update.service',
       'host/etc/systemd/system/demo-app-update.service.d/exchange.conf',
-      'host/etc/caddy/demo-app.caddy',
+      'host/etc/caddy/agentbay.d/demo-app.caddy',
       'host/config/gateway.conf',
       'host/config/sshd_config',
       'host/config/db-exchange.sh',
@@ -75,10 +75,10 @@ test('render-tenant generates complete host and client bundles with auto-derived
     assert.match(dataMount, /What=\/srv\/agentbay\/demo-app\/data\.img/);
     const webService = fs.readFileSync(path.join(outputDir, 'host/etc/systemd/system/demo-app-web.service'), 'utf8');
     assert.match(webService, /SupplementaryGroups=29417/);
-    assert.match(webService, /Slice=agentbay_demo_app\.slice/);
+    assert.match(webService, /Slice=agentbay-demo_app\.slice/);
     const sshdConfig = fs.readFileSync(path.join(outputDir, 'host/config/sshd_config'), 'utf8');
     assert.match(sshdConfig, /ListenAddress 0\.0\.0\.0/);
-    const caddyConfig = fs.readFileSync(path.join(outputDir, 'host/etc/caddy/demo-app.caddy'), 'utf8');
+    const caddyConfig = fs.readFileSync(path.join(outputDir, 'host/etc/caddy/agentbay.d/demo-app.caddy'), 'utf8');
     assert.ok(!caddyConfig.includes('redir https://'), 'legacy redirect block should be omitted when LEGACY_HTTPS_PORT is empty');
 
     for (const scriptFile of ['host/config/db-exchange.js', 'client/db-tool.js']) {
@@ -89,8 +89,10 @@ test('render-tenant generates complete host and client bundles with auto-derived
       const shellCheck = spawnSync('sh', ['-n', path.join(outputDir, shellFile)], { encoding: 'utf8' });
       assert.equal(shellCheck.status, 0, shellCheck.stderr);
     }
-    const installerSyntax = spawnSync('bash', ['-n', path.join(repoRoot, 'bin/install-tenant.sh')], { encoding: 'utf8' });
-    assert.equal(installerSyntax.status, 0, installerSyntax.stderr);
+    for (const hostScript of ['bin/host-init.sh', 'bin/install-tenant.sh', 'bin/remove-tenant.sh']) {
+      const scriptSyntax = spawnSync('bash', ['-n', path.join(repoRoot, hostScript)], { encoding: 'utf8' });
+      assert.equal(scriptSyntax.status, 0, scriptSyntax.stderr);
+    }
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
@@ -111,7 +113,7 @@ test('render-tenant supports optional legacy port, empty storage module, and rej
       encoding: 'utf8'
     });
     assert.equal(customRun.status, 0, customRun.stderr);
-    const caddyText = fs.readFileSync(path.join(customOut, 'host/etc/caddy/demo-app.caddy'), 'utf8');
+    const caddyText = fs.readFileSync(path.join(customOut, 'host/etc/caddy/agentbay.d/demo-app.caddy'), 'utf8');
     assert.match(caddyText, /https:\/\/app\.example\.com:28088/);
 
     const invalidMutations = [

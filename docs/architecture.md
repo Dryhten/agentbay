@@ -8,11 +8,12 @@
 公网客户端
   │  HTTPS :443 (可选配置 LEGACY_HTTPS_PORT 返回 308 重定向)
   ▼
-宿主机 Caddy (/etc/caddy/<tenant>.caddy)
+宿主机 Caddy (/etc/caddy/Caddyfile -> import /etc/caddy/agentbay.d/*.caddy)
+  │  每个项目独立一份 /etc/caddy/agentbay.d/<id>.caddy（自动 ACME 签发 HTTPS，不动主配置）
   │  自动 TLS / 安全响应头 / 20 MiB 请求体限制 / 透传 X-Real-IP
   ▼
 127.0.0.1:<GATEWAY_LOOPBACK_PORT>  <tenant>-gateway.service (受限 Nginx)
-  │  登录接口与全站双层限流 (HTTP 429 JSON)
+  │  登录接口与全站双层限流 (HTTP 429 JSON)；static 运行时直接只读服务 /code
   ▼
 127.0.0.1:<PROXY_LOOPBACK_PORT>  <tenant>-web.socket -> <tenant>-web.service
   │  systemd-socket-proxyd (PrivateNetwork=yes, AF_UNIX only, SupplementaryGroups=<APP_GID>)
@@ -53,7 +54,7 @@
    - 外层数据盘 `<HOST_CONFIG_DIR>/data.img` 挂载至 `<DATA_MOUNT_DIR>`；
    - 内层上传盘 `<DATA_MOUNT_DIR>/drop.img` 挂载至 `<DROP_MOUNT_DIR>`；
    - 均以 `loop,nosuid,nodev,noexec,noatime,nodiscard` 挂载，防止上传区写满影响数据区，也防止租户写爆宿主机系统盘。
-4. **资源与日志硬约束**：应用容器、限流网关、UDS 代理与发布任务统一归入顶层无连字符 `<SLICE_NAME>`（默认 `agentbay_<tenant>.slice`），配合容器 `local` 日志轮转（`1m × 2`）与 `StandardOutput=null` 避免撑爆宿主机 journald。
+4. **两级资源与日志硬约束**：宿主机底座定义总配额父组 `agentbay.slice`，各项目归入独立子组 `agentbay-<tenant_underscored>.slice`（自动受父组总预算约束），配合容器 `local` 日志轮转（`1m × 2`）与 `StandardOutput=null` 避免撑爆宿主机 journald。
 5. **SFTP 最小权限**：独立 `sshd` 禁用密码认证、TTY、Agent/X11/Tunnel 转发与符号链接/硬链接/属性修改（`internal-sftp -P symlink,hardlink,setstat,fsetstat,lsetstat`），仅允许本地转发至本租户回环代理端口。
 6. **SQLite 离线交换门禁**：
    - 目录权限隔离：`/db/in` 为 `SFTP_UID:APP_GID (2770)`，`/db/out` 为 `APP_UID:SFTP_GID (2750)`；

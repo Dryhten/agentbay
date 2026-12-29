@@ -26,7 +26,35 @@
 
 ## 2. 初始化单个租户
 
-### 方式 A：使用内置幂等安装脚本（推荐）
+### 方式 A：多项目统一 CLI（推荐）
+
+1. 在宿主机准备 `projects.json`（参考 `config/projects.example.json`），如需免手动添加 DNS 记录，在域名服务商处一次性添加一条泛解析 A 记录：
+   ```text
+   *.apps.example.com  ->  <宿主机公网 IPv4>
+   ```
+   并在 `projects.json` 中设置 `"baseDomain": "apps.example.com"`。
+2. 一次性初始化宿主机底座（安装 `runsc` 封装、`agentbay.slice` 总配额与 `/etc/caddy/agentbay.d/*.caddy` 通配引入）：
+   ```bash
+   node bin/agentbay.mjs host-init --registry projects.json --out rendered --dry-run
+   sudo node bin/agentbay.mjs host-init --registry projects.json --out rendered --apply
+   ```
+3. 登记项目并审计无冲突（已配 `baseDomain` 时可省略 `--domain`；也可随时通过 `--domain` 指定独立域名）：
+   ```bash
+   node bin/agentbay.mjs add demo-app --registry projects.json --runtime node-uds --db sqlite --profile small
+   node bin/agentbay.mjs add landing --registry projects.json --runtime static
+   node bin/agentbay.mjs doctor --registry projects.json
+   ```
+4. 安装单个项目（自动写入 `/etc/caddy/agentbay.d/<id>.caddy` 并平滑重载 Caddy，不修改主 `Caddyfile`）：
+   ```bash
+   sudo node bin/agentbay.mjs install demo-app /path/to/collaborator.pub --registry projects.json --out rendered --skip-runsc-wrapper
+   ```
+5. 独立暂停或下线单个项目（默认保留环回镜像，加 `--purge-data` 彻底清除）：
+   ```bash
+   sudo node bin/agentbay.mjs pause demo-app --registry projects.json
+   sudo node bin/agentbay.mjs remove demo-app --registry projects.json --out rendered
+   ```
+
+### 方式 B：单项目 `.env` + 幂等安装脚本
 
 1. 准备配置并渲染：
    ```bash
@@ -44,7 +72,7 @@
    ```
 4. 将 `rendered/<tenant>/client/`（含脚本自动生成的 `known_hosts`）打包交付给协作者或其 AI。
 
-### 方式 B：手动逐步安装
+### 方式 C：手动逐步安装
 
 1. 在本机准备 `tenant.env` 并渲染配置：
    ```bash

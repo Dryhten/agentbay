@@ -1,0 +1,9 @@
+[Unit]
+Description=AgentBay shared resource ceiling for all hosted sandboxes
+
+[Slice]
+CPUQuota={{HOST_CPU_QUOTA}}
+MemoryMax={{HOST_MEMORY_MAX}}
+TasksMax={{HOST_TASKS_MAX}}
+IOReadBandwidthMax={{HOST_DISK_DEVICE}} {{HOST_IO_READ_MAX}}
+IOWriteBandwidthMax={{HOST_DISK_DEVICE}} {{HOST_IO_WRITE_MAX}}

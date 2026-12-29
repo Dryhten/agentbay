@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "host": {
+    "publicIpv4": "203.0.113.10",
+    "sftpListenAddress": "0.0.0.0",
+    "baseDomain": "apps.example.com",
+    "diskDevice": "/dev/vda",
+    "runscBinary": "/srv/agentbay/runtime/runsc",
+    "baseConfigDir": "/srv/agentbay",
+    "baseDataDir": "/srv/agentbay-data",
+    "budget": {
+      "cpuQuota": "150%",
+      "memoryMax": "2G",
+      "tasksMax": 512,
+      "ioReadMax": "30M",
+      "ioWriteMax": "12M"
+    }
+  },
+  "ranges": {
+    "uidStart": 30000,
+    "sftpPortStart": 26000,
+    "loopbackPortStart": 19000
+  },
+  "projects": [
+    {
+      "id": "demo-app",
+      "domain": "demo-app.apps.example.com",
+      "runtime": "node-uds",
+      "dbMode": "sqlite",
+      "profile": "small",
+      "appImage": "node@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202",
+      "appEntry": "server.js",
+      "healthPath": "/health",
+      "dbFilename": "app.sqlite",
+      "storageCheckModule": "/app/storage.js",
+      "appUid": 30000,
+      "appGid": 30000,
+      "sftpUser": "ab_demo_app",
+      "sftpUid": 30001,
+      "sftpGid": 30001,
+      "sftpPort": 26000,
+      "gatewayLoopbackPort": 19000,
+      "proxyLoopbackPort": 19001,
+      "sshHostAlias": "demo-app",
+      "clientIdentityFile": "~/.ssh/id_ed25519_demo_app_deploy"
+    },
+    {
+      "id": "landing-site",
+      "domain": "landing-site.apps.example.com",
+      "runtime": "static",
+      "dbMode": "none",
+      "profile": "micro",
+      "healthPath": "/",
+      "appUid": 30002,
+      "appGid": 30002,
+      "sftpUser": "ab_landing_site",
+      "sftpUid": 30003,
+      "sftpGid": 30003,
+      "sftpPort": 26001,
+      "gatewayLoopbackPort": 19002,
+      "proxyLoopbackPort": 19003,
+      "sshHostAlias": "landing-site",
+      "clientIdentityFile": "~/.ssh/id_ed25519_landing_site_deploy"
+    }
+  ]
+}

@@ -9,7 +9,7 @@ StartLimitBurst=5
 
 [Service]
 ExecStartPre=-/usr/bin/docker rm -f {{TENANT_ID}}-app
-ExecStart=/usr/bin/docker run --rm --pull=never --name {{TENANT_ID}}-app --runtime=io.containerd.runsc.v1 --network=none --user={{APP_UID}}:{{APP_GID}} --read-only --cap-drop=ALL --security-opt=no-new-privileges --cgroup-parent={{SLICE_NAME}} --memory={{APP_MEMORY}} --memory-swap={{APP_MEMORY}} --pids-limit={{APP_PIDS_LIMIT}} --cpus={{APP_CPUS}} --ulimit=nofile=512:512 --log-driver=local --log-opt=max-size=1m --log-opt=max-file=2 --mount type=bind,src={{DROP_MOUNT_DIR}}/code,dst=/app,readonly --mount type=bind,src={{DATA_MOUNT_DIR}}/data,dst=/data --mount type=bind,src={{DATA_MOUNT_DIR}}/socket,dst=/socket --env=DATA_DIR=/data --env=DB_FILENAME={{DB_FILENAME}} --env=APP_SOCKET=/socket/app.sock --env=TZ={{APP_TZ}} --workdir=/app {{APP_IMAGE}} node --max-old-space-size={{APP_HEAP_MB}} {{APP_ENTRY}}
+ExecStart=/usr/bin/docker run --rm --pull=never --name {{TENANT_ID}}-app --runtime=io.containerd.runsc.v1 --network=none --user={{APP_UID}}:{{APP_GID}} --read-only --cap-drop=ALL --security-opt=no-new-privileges --cgroup-parent={{SLICE_NAME}} --memory={{APP_MEMORY}} --memory-swap={{APP_MEMORY}} --pids-limit={{APP_PIDS_LIMIT}} --cpus={{APP_CPUS}} --ulimit=nofile=512:512 --log-driver=local --log-opt=max-size=1m --log-opt=max-file=2 --mount type=bind,src={{DROP_MOUNT_DIR}}/code,dst=/app,readonly --mount type=bind,src={{DATA_MOUNT_DIR}}/data,dst=/data --mount type=bind,src={{DATA_MOUNT_DIR}}/socket,dst=/socket --env=DATA_DIR=/data --env=DB_FILENAME={{DB_FILENAME}} --env=APP_SOCKET=/socket/app.sock --env=TZ={{APP_TZ}} --workdir=/app {{APP_IMAGE}} {{APP_COMMAND}}
 ExecStop=/usr/bin/docker stop -t 8 {{TENANT_ID}}-app
 Restart=always
 RestartSec=12
