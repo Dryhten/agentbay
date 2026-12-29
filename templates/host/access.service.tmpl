@@ -1,0 +1,17 @@
+[Unit]
+Description={{TENANT_ID}} isolated SFTP drop access
+Requires={{DROP_MOUNT_UNIT}}
+After={{DROP_MOUNT_UNIT}} network.target
+ConditionFileNotEmpty={{HOST_CONFIG_DIR}}/authorized_keys
+
+[Service]
+ExecStartPre=/usr/sbin/sshd -t -f {{HOST_CONFIG_DIR}}/sshd_config
+ExecStart=/usr/sbin/sshd -D -e -f {{HOST_CONFIG_DIR}}/sshd_config
+Restart=on-failure
+RestartSec=10
+CPUQuota=15%
+MemoryMax=96M
+TasksMax=32
+
+[Install]
+WantedBy=multi-user.target

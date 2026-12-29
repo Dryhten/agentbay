@@ -1,0 +1,42 @@
+# SQLite 数据库离线维护手册
+
+本工具依赖本机 Node.js 24 LTS 与 OpenSSH `sftp`，请在包含 `ssh_config` 与 `db-tool.json` 的目录中执行。每次导出或提交都会触发一次短暂停服与自动备份，建议两次操作至少间隔 2 分钟。
+
+## 操作步骤
+
+1. **导出最新快照**：
+   ```bash
+   node db-tool.js export
+   ```
+   成功后会生成 `db-<uuid>` 目录：
+   - `base.sqlite`：只读基线文件，用于服务端乐观锁校验，切勿修改。
+   - `{{DB_FILENAME}}`：本地可编辑副本。
+2. **本机编辑或迁移**：
+   - 修改 `db-<uuid>/{{DB_FILENAME}}` 前建议先备份并在副本上测试。
+   - 单文件体积不得超过 {{DB_MAX_BYTES}} 字节。
+   - 必须保持 `PRAGMA journal_mode=DELETE`，完成修改后关闭编辑器或脚本连接，确保不存在 `-wal`、`-shm`、`-journal` 文件。
+3. **校验并提交**：
+   ```bash
+   node db-tool.js apply db-<uuid>
+   ```
+   服务端会依次核对乐观锁 `base`、上传哈希、SQLite 完整性、外键约束及应用模块试读；全部通过后才原子替换线上库，并在 `/db/out/before.sqlite` 保留替换前副本。
+4. **中断查询**：
+   若网络中断或等待超时，切勿直接重复提交，先执行：
+   ```bash
+   node db-tool.js status db-<uuid>
+   ```
+
+## 冲突与回退
+
+- 返回 `stale_base` 表示线上库在编辑期间已被更新，服务端未覆盖。请重新 `export` 并在新副本上合并改动。
+- 常见状态码说明：
+  - `exported`：快照已导出至 `/db/out/snapshot.sqlite`。
+  - `applied`：校验全部通过并已原子替换线上数据库，旧库已备份至 `/db/out/before.sqlite`。
+  - `unchanged`：候选库与现网一致，未执行覆盖。
+  - `stale_base`：乐观锁校验未通过，现网已被更新。
+  - `upload_mismatch`：上传的候选库哈希与请求声明不符。
+  - `invalid_database`：文件不是合法的 DELETE 模式 SQLite，或完整性/外键校验失败。
+  - `storage_check_failed`：应用层只读试读校验未通过（例如表结构或 `user_version` 不兼容当前代码）。
+  - `validation_changed_database`：应用层试读修改了数据库文件或生成了伴随文件。
+  - `sidecar_present`：线上库存在未合并的 `-wal` / `-shm` / `-journal` 伴随文件，拒绝操作。
+- 如需回退到最近一次替换前的库，可通过 SFTP 执行 `get /db/out/before.sqlite`，核对期间新增数据后再按正常流程提交。

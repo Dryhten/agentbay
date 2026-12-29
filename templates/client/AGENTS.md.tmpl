@@ -1,0 +1,20 @@
+# AI 协作者部署与维护规范
+
+本项目部署在强隔离的 gVisor 无网沙箱内，仅通过专用 OpenSSH SFTP 通道（主机别名 `{{SSH_HOST_ALIAS}}`）进行代码发布与数据库维护。
+
+## 代码发布步骤
+
+1. 在本机完成改动并通过本地测试（Node.js 24 LTS）。
+2. 仅将应用源码上传至 SFTP 的 `/code` 目录：
+   - 严禁上传私钥、数据库文件、`db-*` 工作目录、`ssh_config`、`known_hosts` 或说明文档。
+3. 上传完成后，向 `/publish` 目录写入一个新名称的空触发文件（例如 `put trigger.txt /publish/release-YYYYMMDD-HHMM`）。
+4. 等待约 30 秒（最多 2 分钟），访问 `https://{{SITE_DOMAIN}}{{APP_HEALTH_PATH}}` 及核心业务页面确认生效。
+5. 切勿在 2 分钟内连续触发超过 4 次发布，以免触发服务端限流。
+
+## 数据库编辑与迁移
+
+专用密钥已获本项目 SQLite 副本的受控读写权限。请按 `DB_MAINTENANCE.md` 使用 `node db-tool.js export`、`apply`、`status` 操作。
+
+- 数据库工具只在本机运行。
+- 修改数据库与发布代码请串行执行，避免交叉触发。
+- 严禁把 `db-*` 目录、数据库导出文件或凭据提交到 Git、打包分享或上传至 `/code`。

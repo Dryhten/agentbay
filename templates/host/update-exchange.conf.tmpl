@@ -1,0 +1,9 @@
+[Service]
+ExecStart=
+ExecStart=/usr/bin/systemctl stop {{TENANT_ID}}-app.service
+ExecStart=/usr/bin/setpriv --reuid={{APP_UID}} --regid={{APP_GID}} --clear-groups --no-new-privs /usr/bin/tar --one-file-system --create --file={{DATA_MOUNT_DIR}}/snapshots/pending.tar --directory={{DATA_MOUNT_DIR}} data
+ExecStart=/usr/bin/setpriv --reuid={{APP_UID}} --regid={{APP_GID}} --clear-groups --no-new-privs /usr/bin/mv -f {{DATA_MOUNT_DIR}}/snapshots/pending.tar {{DATA_MOUNT_DIR}}/snapshots/previous.tar
+ExecStart=/bin/sh {{HOST_CONFIG_DIR}}/db-exchange.sh
+ExecStart=/usr/bin/systemctl start {{TENANT_ID}}-app.service
+ExecStopPost=-/bin/sh -c 'if [ "$$SERVICE_RESULT" != success ] && [ -s /run/{{TENANT_ID}}-db-worker/id ]; then /usr/bin/docker rm -f "$$(cat /run/{{TENANT_ID}}-db-worker/id)"; fi'
+RuntimeDirectory={{TENANT_ID}}-db-worker

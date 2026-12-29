@@ -1,0 +1,11 @@
+.DS_Store
+rendered/
+db-*/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+*.env.local
+tenant.env
+authorized_keys
+host_ed25519*

@@ -1,0 +1,12 @@
+[Unit]
+Description={{TENANT_ID}} publish directory watcher
+Requires={{DROP_MOUNT_UNIT}}
+After={{DROP_MOUNT_UNIT}}
+
+[Path]
+PathChanged={{DROP_MOUNT_DIR}}/publish
+TriggerLimitIntervalSec=120
+TriggerLimitBurst=4
+
+[Install]
+WantedBy=multi-user.target

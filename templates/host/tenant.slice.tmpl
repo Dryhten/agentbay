@@ -1,0 +1,9 @@
+[Unit]
+Description={{TENANT_ID}} isolated workload budget
+
+[Slice]
+CPUQuota={{SLICE_CPU_QUOTA}}
+MemoryMax={{SLICE_MEMORY_MAX}}
+TasksMax={{SLICE_TASKS_MAX}}
+IOReadBandwidthMax={{HOST_DISK_DEVICE}} {{SLICE_IO_READ_MAX}}
+IOWriteBandwidthMax={{HOST_DISK_DEVICE}} {{SLICE_IO_WRITE_MAX}}

@@ -1,0 +1,20 @@
+[Unit]
+Description={{TENANT_ID}} Unix domain socket web proxy
+Requires={{DATA_MOUNT_UNIT}}
+After={{DATA_MOUNT_UNIT}}
+
+[Service]
+Slice={{SLICE_NAME}}
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd --connections-max=32 --exit-idle-time=2min /socket/app.sock
+DynamicUser=yes
+SupplementaryGroups={{APP_GID}}
+PrivateNetwork=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes
+TemporaryFileSystem=/:ro
+BindReadOnlyPaths=/usr /lib /lib64 {{DATA_MOUNT_DIR}}/socket:/socket
+RestrictAddressFamilies=AF_UNIX
+MemoryMax=48M
+CPUQuota=15%

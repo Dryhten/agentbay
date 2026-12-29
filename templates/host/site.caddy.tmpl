@@ -1,0 +1,21 @@
+{{SITE_DOMAIN}} {
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		X-Robots-Tag "noindex, nofollow"
+		Strict-Transport-Security max-age=86400
+		-Server
+	}
+	request_body {
+		max_size {{REQUEST_BODY_MAX_BYTES}}
+	}
+	reverse_proxy 127.0.0.1:{{GATEWAY_LOOPBACK_PORT}} {
+		header_up X-Real-IP {remote_host}
+		header_down -X-Accel-Redirect
+		transport http {
+			dial_timeout 3s
+			response_header_timeout 30s
+		}
+	}
+}{{LEGACY_HTTPS_BLOCK}}

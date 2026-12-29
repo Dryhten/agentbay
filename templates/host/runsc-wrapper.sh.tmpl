@@ -1,0 +1,2 @@
+#!/bin/sh
+exec {{RUNSC_BINARY}} --host-uds=create --network=none --directfs=false "$@"

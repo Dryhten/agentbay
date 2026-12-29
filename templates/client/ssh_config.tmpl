@@ -1,0 +1,16 @@
+Host {{SSH_HOST_ALIAS}}
+    HostName {{PUBLIC_IPV4}}
+    Port {{SFTP_PORT}}
+    User {{SFTP_USER}}
+    IdentityFile {{CLIENT_IDENTITY_FILE}}
+    IdentitiesOnly yes
+    UserKnownHostsFile ./known_hosts
+    StrictHostKeyChecking yes
+    HostKeyAlgorithms ssh-ed25519
+    PasswordAuthentication no
+    KbdInteractiveAuthentication no
+    ForwardAgent no
+    ExitOnForwardFailure yes
+    ConnectTimeout 25
+    ServerAliveInterval 30
+    ServerAliveCountMax 3

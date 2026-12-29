@@ -1,0 +1,47 @@
+daemon off;
+worker_processes 1;
+pid /run/{{TENANT_ID}}-gateway/nginx.pid;
+error_log stderr error;
+events {
+    worker_connections 128;
+}
+http {
+    access_log off;
+    server_tokens off;
+    client_body_temp_path /run/{{TENANT_ID}}-gateway/client;
+    proxy_temp_path /run/{{TENANT_ID}}-gateway/proxy;
+    fastcgi_temp_path /run/{{TENANT_ID}}-gateway/fastcgi;
+    uwsgi_temp_path /run/{{TENANT_ID}}-gateway/uwsgi;
+    scgi_temp_path /run/{{TENANT_ID}}-gateway/scgi;
+    limit_req_zone $http_x_real_ip zone=tenant_web:1m rate={{WEB_RATE_LIMIT}};
+    map $uri $login_ip {
+        default "";
+        ~{{LOGIN_RATE_REGEX}} $http_x_real_ip;
+    }
+    limit_req_zone $login_ip zone=tenant_login:1m rate={{LOGIN_RATE_LIMIT}};
+    limit_req_status 429;
+    server {
+        listen 127.0.0.1:{{GATEWAY_LOOPBACK_PORT}};
+        server_name {{SITE_DOMAIN}};
+        client_max_body_size {{REQUEST_BODY_MAX_NGINX}};
+        location / {
+            limit_req zone=tenant_login burst={{LOGIN_RATE_BURST}} nodelay;
+            limit_req zone=tenant_web burst={{WEB_RATE_BURST}} nodelay;
+            proxy_http_version 1.1;
+            proxy_set_header Host {{SITE_DOMAIN}};
+            proxy_set_header Connection "";
+            proxy_set_header X-Real-IP "";
+            proxy_set_header X-Forwarded-For "";
+            proxy_ignore_headers X-Accel-Redirect;
+            proxy_request_buffering off;
+            proxy_buffering off;
+            proxy_pass http://127.0.0.1:{{PROXY_LOOPBACK_PORT}};
+        }
+        error_page 429 = @throttled;
+        location @throttled {
+            default_type application/json;
+            add_header Retry-After 10 always;
+            return 429 '{"error":"Too many requests, please retry later"}';
+        }
+    }
+}

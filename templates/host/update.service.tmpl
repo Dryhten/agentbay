@@ -1,0 +1,18 @@
+[Unit]
+Description={{TENANT_ID}} stop, backup, exchange and restart
+Requires={{DATA_MOUNT_UNIT}} {{DROP_MOUNT_UNIT}}
+After={{DATA_MOUNT_UNIT}} {{DROP_MOUNT_UNIT}}
+OnFailure={{TENANT_ID}}-app.service
+
+[Service]
+Type=oneshot
+Slice={{SLICE_NAME}}
+UMask=0077
+LimitFSIZE={{BACKUP_MAX_SIZE}}
+MemoryMax=64M
+CPUQuota=20%
+TimeoutStartSec=180
+ExecStart=/usr/bin/systemctl stop {{TENANT_ID}}-app.service
+ExecStart=/usr/bin/setpriv --reuid={{APP_UID}} --regid={{APP_GID}} --clear-groups --no-new-privs /usr/bin/tar --one-file-system --create --file={{DATA_MOUNT_DIR}}/snapshots/pending.tar --directory={{DATA_MOUNT_DIR}} data
+ExecStart=/usr/bin/setpriv --reuid={{APP_UID}} --regid={{APP_GID}} --clear-groups --no-new-privs /usr/bin/mv -f {{DATA_MOUNT_DIR}}/snapshots/pending.tar {{DATA_MOUNT_DIR}}/snapshots/previous.tar
+ExecStart=/usr/bin/systemctl start {{TENANT_ID}}-app.service

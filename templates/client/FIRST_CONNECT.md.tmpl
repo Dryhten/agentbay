@@ -1,0 +1,23 @@
+# 首次连接与验收指南
+
+## 网站访问
+
+- 正式访问地址：`https://{{SITE_DOMAIN}}/`
+- 浏览器直接访问即可，无需开启 SSH 隧道。
+
+## 首次验证 AI 部署连接
+
+1. 将管理员签发或本人生成的 Ed25519 私钥放在 `{{CLIENT_IDENTITY_FILE}}`，并设置权限为 `chmod 600`。
+2. 确认本目录包含 `ssh_config` 与管理员提供的固定主机指纹文件 `known_hosts`。
+3. 在本目录运行：
+   ```bash
+   sftp -F ./ssh_config {{SSH_HOST_ALIAS}}
+   ```
+4. 进入 SFTP 提示符后依次执行：
+   ```text
+   pwd
+   ls /code
+   ls /db/out
+   bye
+   ```
+5. 只要能看到 `/code` 与 `/db/out` 且无指纹告警，即说明部署权限已就绪。切勿将私钥发给他人或上传到远程目录。

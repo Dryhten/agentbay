@@ -1,0 +1,28 @@
+Port {{SFTP_PORT}}
+ListenAddress {{SFTP_LISTEN_ADDRESS}}
+AddressFamily inet
+HostKey {{HOST_CONFIG_DIR}}/host_ed25519
+PidFile /run/{{TENANT_ID}}-sshd.pid
+UsePAM yes
+AllowUsers {{SFTP_USER}}
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+AuthenticationMethods publickey
+PubkeyAcceptedAlgorithms ssh-ed25519
+MaxAuthTries 3
+AuthorizedKeysFile {{HOST_CONFIG_DIR}}/authorized_keys
+ChrootDirectory {{DROP_MOUNT_DIR}}
+ForceCommand internal-sftp -d /code -u 0022 -P symlink,hardlink,setstat,fsetstat,lsetstat
+PermitTTY no
+AllowAgentForwarding no
+AllowStreamLocalForwarding no
+AllowTcpForwarding local
+PermitOpen 127.0.0.1:{{PROXY_LOOPBACK_PORT}}
+PermitTunnel no
+X11Forwarding no
+PermitUserRC no
+MaxSessions 2
+MaxStartups 2:50:5
+LoginGraceTime 20
+Subsystem sftp internal-sftp

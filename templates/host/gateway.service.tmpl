@@ -1,0 +1,29 @@
+[Unit]
+Description={{TENANT_ID}} website request limits
+Requires={{TENANT_ID}}-web.socket
+After={{TENANT_ID}}-web.socket
+
+[Service]
+Slice={{SLICE_NAME}}
+DynamicUser=yes
+RuntimeDirectory={{TENANT_ID}}-gateway
+ExecStartPre=/usr/sbin/nginx -t -p /run/{{TENANT_ID}}-gateway/ -c {{HOST_CONFIG_DIR}}/gateway.conf -e stderr
+ExecStart=/usr/sbin/nginx -p /run/{{TENANT_ID}}-gateway/ -c {{HOST_CONFIG_DIR}}/gateway.conf -e stderr
+Restart=on-failure
+RestartSec=5
+MemoryMax=64M
+CPUQuota=20%
+TasksMax=10
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+LogRateLimitIntervalSec=60s
+LogRateLimitBurst=10
+
+[Install]
+WantedBy=multi-user.target

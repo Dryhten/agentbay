@@ -1,0 +1,11 @@
+[Unit]
+Description={{TENANT_ID}} fixed data storage
+
+[Mount]
+What={{HOST_CONFIG_DIR}}/data.img
+Where={{DATA_MOUNT_DIR}}
+Type=ext4
+Options=loop,nosuid,nodev,noexec,noatime,nodiscard
+
+[Install]
+WantedBy=multi-user.target
