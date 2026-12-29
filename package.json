@@ -1,7 +1,7 @@
 {
   "name": "agentbay",
   "version": "0.1.0",
-  "description": "Zero-KVM isolated single-tenant hosting and AI deployment micro-platform with gVisor, chroot SFTP, loopback disk quotas, and an offline SQLite exchange gate.",
+  "description": "Zero-KVM isolated per-app sandbox hosting and AI deployment micro-platform with gVisor, chroot SFTP, loopback disk quotas, and an offline SQLite exchange gate.",
   "engines": {
     "node": ">=24.0.0"
   },
