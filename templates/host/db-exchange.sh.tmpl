@@ -9,7 +9,7 @@ if /usr/bin/docker container inspect {{TENANT_ID}}-db-maintenance >/dev/null 2>&
 fi
 exec /usr/bin/docker run --rm --pull=never --name {{TENANT_ID}}-db-maintenance --cidfile=/run/{{TENANT_ID}}-db-worker/id --runtime=io.containerd.runsc.v1 \
   --network=none --user={{APP_UID}}:{{APP_GID}} --group-add {{SFTP_GID}} --read-only --cap-drop=ALL --security-opt=no-new-privileges \
-  --cgroup-parent={{SLICE_NAME}} --memory=320m --memory-swap=320m --pids-limit=96 --cpus=0.50 --ulimit=nofile=512:512 --log-driver=none \
+  --cgroup-parent={{SLICE_NAME}} --memory={{DB_WORKER_MEMORY}} --memory-swap={{DB_WORKER_MEMORY}} --pids-limit=96 --cpus={{DB_WORKER_CPUS}} --ulimit=nofile=512:512 --log-driver=none \
   --mount type=bind,src={{DROP_MOUNT_DIR}}/code,dst=/app,readonly \
   --mount type=bind,src={{DATA_MOUNT_DIR}}/data,dst=/data \
   --mount type=bind,src={{DROP_MOUNT_DIR}}/db,dst=/db \
@@ -17,5 +17,5 @@ exec /usr/bin/docker run --rm --pull=never --name {{TENANT_ID}}-db-maintenance -
   --env=DB_FILENAME={{DB_FILENAME}} \
   --env=DB_MAX_BYTES={{DB_MAX_BYTES}} \
   --env=STORAGE_CHECK_MODULE={{STORAGE_CHECK_MODULE}} \
-  {{APP_IMAGE}} \
-  node --max-old-space-size=128 /db-exchange.js
+  {{DB_EXCHANGE_IMAGE}} \
+  node --max-old-space-size={{DB_WORKER_HEAP_MB}} /db-exchange.js

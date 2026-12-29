@@ -88,10 +88,23 @@ fi
 run_cmd rm -f "$CADDY_SITE_FILE"
 if [ "$DRY_RUN" -eq 0 ]; then
   if [ -f /etc/caddy/Caddyfile ]; then
+    if [ "${CADDY_MODE:-directory}" = "standalone" ]; then
+      CADDY_IMPORT="import /etc/caddy/${TENANT_ID}.caddy"
+      if grep -Fxq "$CADDY_IMPORT" /etc/caddy/Caddyfile; then
+        install -d -o root -g root -m 0755 /etc/caddy/backups
+        CADDY_BACKUP="/etc/caddy/backups/pre-${TENANT_ID}-remove-$(date +%Y%m%d%H%M%S)"
+        cp -a /etc/caddy/Caddyfile "$CADDY_BACKUP"
+        grep -Fxv "$CADDY_IMPORT" /etc/caddy/Caddyfile > /etc/caddy/Caddyfile.agentbay-tmp || true
+        mv /etc/caddy/Caddyfile.agentbay-tmp /etc/caddy/Caddyfile
+      fi
+    fi
     caddy validate --config /etc/caddy/Caddyfile
     systemctl reload caddy
   fi
 else
+  if [ "${CADDY_MODE:-directory}" = "standalone" ]; then
+    printf '[dry-run] remove import /etc/caddy/%s.caddy from /etc/caddy/Caddyfile\n' "$TENANT_ID"
+  fi
   printf '[dry-run] caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy\n'
 fi
 

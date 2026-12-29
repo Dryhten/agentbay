@@ -150,7 +150,25 @@ if [ "$DRY_RUN" -eq 0 ]; then
       printf '宿主机尚未预拉取固定镜像 %s，请先执行 docker pull。\n' "$APP_IMAGE" >&2
       exit 1
     fi
+    if [ "${DB_MODE:-sqlite}" = "sqlite" ] && [ "${DB_EXCHANGE_IMAGE:-}" != "$APP_IMAGE" ]; then
+      if [ -z "${DB_EXCHANGE_IMAGE:-}" ]; then
+        printf 'SQLite 维护模式缺少 DB_EXCHANGE_IMAGE。\n' >&2
+        exit 1
+      fi
+      if ! docker image inspect "$DB_EXCHANGE_IMAGE" >/dev/null 2>&1; then
+        printf '宿主机尚未预拉取数据库维护镜像 %s，请先执行 docker pull。\n' "$DB_EXCHANGE_IMAGE" >&2
+        exit 1
+      fi
+    fi
   fi
+  case "${SLICE_NAME:-}" in
+    agentbay-*)
+      if [ ! -f /etc/systemd/system/agentbay.slice ]; then
+        printf '未找到 /etc/systemd/system/agentbay.slice，请先执行 agentbay host-init。\n' >&2
+        exit 1
+      fi
+      ;;
+  esac
 fi
 
 IS_STATIC=0

@@ -45,6 +45,7 @@ AI 发布与数据库维护:
 3. 登记新项目（自动分配不冲突的 UID/GID、SFTP 端口与本地回环端口；已配 `baseDomain` 时可省略 `--domain` 自动生成 `<id>.<baseDomain>`）：
    ```bash
    node bin/agentbay.mjs add shop --registry projects.json --runtime node-uds --db sqlite --profile small
+   node bin/agentbay.mjs add api --registry projects.json --runtime python-uds --db sqlite --image python@sha256:<digest>
    node bin/agentbay.mjs add docs --registry projects.json --runtime static --domain docs.example.org
    node bin/agentbay.mjs doctor --registry projects.json
    ```

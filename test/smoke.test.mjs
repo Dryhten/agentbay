@@ -78,6 +78,12 @@ test('render-tenant generates complete host and client bundles with auto-derived
     assert.match(webService, /Slice=agentbay-demo_app\.slice/);
     const sshdConfig = fs.readFileSync(path.join(outputDir, 'host/config/sshd_config'), 'utf8');
     assert.match(sshdConfig, /ListenAddress 0\.0\.0\.0/);
+    const accessService = fs.readFileSync(path.join(outputDir, 'host/etc/systemd/system/demo-app-access.service'), 'utf8');
+    assert.match(accessService, /Slice=agentbay-demo_app\.slice/);
+    const dbExchange = fs.readFileSync(path.join(outputDir, 'host/config/db-exchange.sh'), 'utf8');
+    assert.match(dbExchange, /node@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202/);
+    assert.match(dbExchange, /--memory=320m/);
+    assert.doesNotMatch(dbExchange, /\{\{/);
     const caddyConfig = fs.readFileSync(path.join(outputDir, 'host/etc/caddy/agentbay.d/demo-app.caddy'), 'utf8');
     assert.ok(!caddyConfig.includes('redir https://'), 'legacy redirect block should be omitted when LEGACY_HTTPS_PORT is empty');
 
@@ -123,7 +129,8 @@ test('render-tenant supports optional legacy port, empty storage module, and rej
       ['duplicate port', baseEnv.replace(/^PROXY_LOOPBACK_PORT=18789$/m, 'PROXY_LOOPBACK_PORT=18790')],
       ['bad db filename', baseEnv.replace(/^DB_FILENAME=app\.sqlite$/m, 'DB_FILENAME=..')],
       ['drop outside data', baseEnv.replace(/^DROP_MOUNT_DIR=\/srv\/demo-app\/drop$/m, 'DROP_MOUNT_DIR=/tmp/drop')],
-      ['shell injection image', baseEnv.replace(/^APP_IMAGE=.*$/m, 'APP_IMAGE=node;rm -rf /')]
+      ['shell injection image', baseEnv.replace(/^APP_IMAGE=.*$/m, 'APP_IMAGE=node;rm -rf /')],
+      ['placeholder image', baseEnv.replace(/^APP_IMAGE=.*$/m, 'APP_IMAGE=node@sha256:0000000000000000000000000000000000000000000000000000000000000000')]
     ];
 
     for (const [label, brokenContent] of invalidMutations) {

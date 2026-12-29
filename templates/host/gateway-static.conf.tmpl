@@ -11,6 +11,10 @@ http {
     access_log off;
     server_tokens off;
     client_body_temp_path /run/{{TENANT_ID}}-gateway/client;
+    proxy_temp_path /run/{{TENANT_ID}}-gateway/proxy;
+    fastcgi_temp_path /run/{{TENANT_ID}}-gateway/fastcgi;
+    uwsgi_temp_path /run/{{TENANT_ID}}-gateway/uwsgi;
+    scgi_temp_path /run/{{TENANT_ID}}-gateway/scgi;
     limit_req_zone $http_x_real_ip zone=tenant_web:1m rate={{WEB_RATE_LIMIT}};
     limit_req_status 429;
     server {

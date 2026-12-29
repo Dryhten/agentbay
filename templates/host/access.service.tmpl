@@ -5,6 +5,7 @@ After={{DROP_MOUNT_UNIT}} network.target
 ConditionFileNotEmpty={{HOST_CONFIG_DIR}}/authorized_keys
 
 [Service]
+Slice={{SLICE_NAME}}
 ExecStartPre=/usr/sbin/sshd -t -f {{HOST_CONFIG_DIR}}/sshd_config
 ExecStart=/usr/sbin/sshd -D -e -f {{HOST_CONFIG_DIR}}/sshd_config
 Restart=on-failure

@@ -9,6 +9,7 @@ import {
   auditRegistry,
   loadRegistry,
   projectToEnvConfig,
+  removeProjectFromRegistry,
   saveRegistry
 } from '../lib/registry.mjs';
 
@@ -135,7 +136,7 @@ function handleList(flags) {
     );
   }
   console.log(
-    `\n总计 ${audit.summary.projectCount} 个项目 | 已分配内存之和 ${audit.summary.totalSliceMemoryMiB} MiB（宿主机上限 ${audit.summary.hostMemoryMiB} MiB）| CPU 之和 ${audit.summary.totalSliceCpuPct}%（宿主机上限 ${audit.summary.hostCpuPct}%）`
+    `\n总计 ${audit.summary.projectCount} 个项目 | 已分配内存之和 ${audit.summary.totalSliceMemoryMiB} MiB（宿主机上限 ${audit.summary.hostMemoryMiB} MiB）| CPU 之和 ${audit.summary.totalSliceCpuPct}%（宿主机上限 ${audit.summary.hostCpuPct}%）| 预留磁盘 ${audit.summary.totalReservedDiskMiB} MiB`
   );
 }
 
@@ -160,6 +161,7 @@ function handleDoctor(flags) {
   if (audit.summary.sftpPorts.length > 0) {
     console.log(`需放行的 SFTP TCP 端口: ${audit.summary.sftpPorts.join(', ')}`);
   }
+  console.log(`预留环回磁盘合计 ${audit.summary.totalReservedDiskMiB} MiB（按各项目 DATA_IMAGE_SIZE 累计，上传盘嵌套在数据盘内）。`);
   for (const warning of audit.warnings) {
     console.warn(`注意: ${warning}`);
   }
@@ -244,6 +246,12 @@ function handleRemove(positionals, flags) {
   if (flags['purge-data']) scriptArgs.push('--purge-data');
   if (flags['dry-run']) scriptArgs.push('--dry-run');
   runHostScript('remove-tenant.sh', scriptArgs);
+  if (flags['dry-run']) {
+    console.log(`[dry-run] 将从注册表移除项目 ${project.id}`);
+    return;
+  }
+  saveRegistry(registryPath, removeProjectFromRegistry(registry, project.id));
+  console.log(`已从注册表移除项目 ${project.id}。`);
 }
 
 function main() {

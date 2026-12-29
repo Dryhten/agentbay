@@ -41,6 +41,7 @@
 3. 登记项目并审计无冲突（已配 `baseDomain` 时可省略 `--domain`；也可随时通过 `--domain` 指定独立域名）：
    ```bash
    node bin/agentbay.mjs add demo-app --registry projects.json --runtime node-uds --db sqlite --profile small
+   node bin/agentbay.mjs add api --registry projects.json --runtime python-uds --db sqlite --image python@sha256:<digest>
    node bin/agentbay.mjs add landing --registry projects.json --runtime static
    node bin/agentbay.mjs doctor --registry projects.json
    ```
@@ -48,7 +49,7 @@
    ```bash
    sudo node bin/agentbay.mjs install demo-app /path/to/collaborator.pub --registry projects.json --out rendered --skip-runsc-wrapper
    ```
-5. 独立暂停或下线单个项目（默认保留环回镜像，加 `--purge-data` 彻底清除）：
+5. 独立暂停或下线单个项目（默认保留环回镜像，加 `--purge-data` 彻底清除；非 dry-run 下线成功后会同步从注册表移除该项目）：
    ```bash
    sudo node bin/agentbay.mjs pause demo-app --registry projects.json
    sudo node bin/agentbay.mjs remove demo-app --registry projects.json --out rendered

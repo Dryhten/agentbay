@@ -78,6 +78,15 @@ test('agentbay CLI manages host-init, wildcard baseDomain auto-allocation, multi
     assert.equal(doctor.status, 0, doctor.stderr);
     assert.match(doctor.stdout, /注册表审计通过（共 4 个项目/);
     assert.match(doctor.stdout, /\*\.apps\.example\.com -> 203\.0\.113\.10/);
+    assert.match(doctor.stdout, /预留环回磁盘合计 5120 MiB/);
+
+    const pythonWithoutImage = runCli([
+      'add', 'py-missing-image',
+      '--registry', registryPath,
+      '--runtime', 'python-uds',
+      '--db', 'none'
+    ]);
+    assert.notEqual(pythonWithoutImage.status, 0, 'python-uds without --image must be rejected');
 
     const listOut = runCli(['list', '--registry', registryPath]);
     assert.equal(listOut.status, 0, listOut.stderr);
@@ -103,6 +112,13 @@ test('agentbay CLI manages host-init, wildcard baseDomain auto-allocation, multi
     assert.match(staticCaddy, /^docs\.custom-example\.org \{/);
     const staticSshd = fs.readFileSync(path.join(renderedRoot, 'docs-portal/host/config/sshd_config'), 'utf8');
     assert.match(staticSshd, /AllowTcpForwarding no/);
+    const staticGateway = fs.readFileSync(path.join(renderedRoot, 'docs-portal/host/config/gateway.conf'), 'utf8');
+    assert.match(staticGateway, /proxy_temp_path \/run\/docs-portal-gateway\/proxy;/);
+    const staticAccess = fs.readFileSync(
+      path.join(renderedRoot, 'docs-portal/host/etc/systemd/system/docs-portal-access.service'),
+      'utf8'
+    );
+    assert.match(staticAccess, /Slice=agentbay-docs_portal\.slice/);
     assert.equal(fs.existsSync(path.join(renderedRoot, 'docs-portal/host/etc/systemd/system/docs-portal-app.service')), false);
 
     const pubkeyPath = path.join(tempDir, 'friend.pub');
@@ -121,6 +137,26 @@ test('agentbay CLI manages host-init, wildcard baseDomain auto-allocation, multi
     assert.equal(removeStatic.status, 0, removeStatic.stderr);
     assert.match(removeStatic.stdout, /rm -f \/etc\/caddy\/agentbay\.d\/docs-portal\.caddy/);
     assert.match(removeStatic.stdout, /项目 docs-portal 已独立下线/);
+    assert.match(removeStatic.stdout, /将从注册表移除项目 docs-portal/);
+    const registryAfterDryRemove = JSON.parse(fs.readFileSync(registryPath, 'utf8'));
+    assert.equal(registryAfterDryRemove.projects.some(item => item.id === 'docs-portal'), true);
+
+    const addPythonDb = runCli([
+      'add', 'py-db',
+      '--registry', registryPath,
+      '--runtime', 'python-uds',
+      '--db', 'sqlite',
+      '--profile', 'micro',
+      '--image', 'python@sha256:1111111111111111111111111111111111111111111111111111111111111111'
+    ]);
+    assert.equal(addPythonDb.status, 0, addPythonDb.stderr);
+    const renderPythonDb = runCli(['render', 'py-db', '--registry', registryPath, '--out', renderedRoot]);
+    assert.equal(renderPythonDb.status, 0, renderPythonDb.stderr);
+    const pythonExchange = fs.readFileSync(path.join(renderedRoot, 'py-db/host/config/db-exchange.sh'), 'utf8');
+    assert.match(pythonExchange, /node@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202/);
+    assert.doesNotMatch(pythonExchange, /python@sha256:1111111111111111111111111111111111111111111111111111111111111111/);
+    assert.match(pythonExchange, /--memory=96m/);
+    assert.match(pythonExchange, /--cpus=0\.3/);
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
